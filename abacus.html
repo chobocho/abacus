@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chochocho's abacus</title>
+    <style>
+        :root {
+            --wood-dark: #5d4037;
+            --wood-light: #8d6e63;
+            --bead-color: #ffcc80;
+            --bead-shadow: #e65100;
+            --rod-color: #d7ccc8;
+            --bg-color: #f5f5f5;
+            --label-color: #f0e6e6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            margin-top: 0;
+        }
+
+        /* 상단 버튼 및 디스플레이 컨테이너 */
+        .header-row {
+            display: flex;
+            align-items: center;
+            gap: 15px; /* 버튼과 디스플레이 사이 간격 */
+            margin-bottom: 20px;
+        }
+
+        #display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #333;
+            font-family: monospace;
+            background: #fff;
+            padding: 10px 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            min-width: 200px; /* 최소 너비 조정 */
+            text-align: right;
+            margin: 0; /* 컨테이너 내부이므로 마진 제거 */
+        }
+
+        /* 초기화 버튼 스타일 */
+        .reset-btn {
+            background-color: var(--wood-light);
+            color: white;
+            border: none;
+            padding: 0 20px; /* 높이는 flex에 맞춰짐 */
+            height: 60px; /* 디스플레이 높이와 비슷하게 맞춤 */
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .reset-btn:hover { background-color: var(--wood-dark); }
+        .reset-btn:active { transform: scale(0.98); }
+
+        .abacus-frame {
+            background-color: var(--wood-dark);
+            padding: 15px 15px 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            border: 4px solid #3e2723;
+            display: flex;
+            gap: 4px;
+        }
+
+        .rod {
+            width: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            height: 330px;
+        }
+
+        .rod-label {
+            color: var(--label-color);
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+            opacity: 0.8;
+        }
+        .rod-label.decimal {
+            color: #ffcc80;
+        }
+
+        .rod::before {
+            content: '';
+            position: absolute;
+            width: 4px;
+            height: 290px;
+            top: 25px;
+            background-color: var(--rod-color);
+            z-index: 0;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .beam {
+            width: 100%;
+            height: 12px;
+            background-color: #fff;
+            border: 2px solid var(--wood-dark);
+            z-index: 1;
+            margin: 10px 0;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .beam-dot {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background-color: #000;
+            border-radius: 50%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .bead {
+            width: 36px;
+            height: 24px;
+            background: radial-gradient(circle at 30% 30%, var(--bead-color), var(--bead-shadow));
+            border-radius: 50%;
+            z-index: 2;
+            cursor: pointer;
+            transition: transform 0.1s ease-out;
+            position: relative;
+            box-shadow: 2px 2px 3px rgba(0,0,0,0.3);
+            touch-action: none;
+        }
+
+        .bead:active {
+            filter: brightness(0.9);
+        }
+
+        .upper-deck {
+            height: 60px;
+            display: flex;
+            align-items: flex-end;
+            padding-bottom: 5px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .lower-deck {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            padding-top: 5px;
+            gap: 2px;
+            width: 100%;
+            align-items: center;
+        }
+
+        .bead.heaven { top: -15px; }
+        .bead.heaven.active { transform: translateY(25px); }
+
+        .bead.earth { top: 60px; }
+        .bead.earth.active { transform: translateY(-60px); }
+
+    </style>
+</head>
+<body>
+
+<h1>Chochocho's 주판</h1>
+
+<div class="header-row">
+    <button onclick="resetAbacus()" class="reset-btn">초기화</button>
+    <div id="display">0.000</div>
+</div>
+
+<div class="abacus-frame" id="abacus"></div>
+
+<script>
+    const COLUMN_COUNT = 13;
+    const DECIMAL_PLACES = 3;
+    const UNIT_INDEX = COLUMN_COUNT - DECIMAL_PLACES - 1;
+
+    const abacusContainer = document.getElementById('abacus');
+    const displayElement = document.getElementById('display');
+
+    let columns = [];
+
+    function initAbacus() {
+        abacusContainer.innerHTML = '';
+        columns = [];
+
+        for (let i = 0; i < COLUMN_COUNT; i++) {
+            const rod = document.createElement('div');
+            rod.className = 'rod';
+
+            const label = document.createElement('div');
+            label.className = 'rod-label';
+            const labelNum = Math.abs(UNIT_INDEX - i);
+            label.innerText = labelNum;
+
+            if (i > UNIT_INDEX) {
+                label.classList.add('decimal');
+            }
+            rod.appendChild(label);
+
+            // 윗알
+            const upperDeck = document.createElement('div');
+            upperDeck.className = 'upper-deck';
+            const heavenBead = document.createElement('div');
+            heavenBead.className = 'bead heaven';
+            addInteractionEvent(heavenBead, () => toggleHeaven(i, heavenBead));
+            upperDeck.appendChild(heavenBead);
+
+            // 가로대 (Beam)
+            const beam = document.createElement('div');
+            beam.className = 'beam';
+
+            // 3의 배수 자리에 점 찍기
+            if (labelNum % 3 === 0) {
+                const dot = document.createElement('div');
+                dot.className = 'beam-dot';
+                beam.appendChild(dot);
+            }
+
+            // 아랫알
+            const lowerDeck = document.createElement('div');
+            lowerDeck.className = 'lower-deck';
+
+            const earthBeads = [];
+            for (let j = 0; j < 4; j++) {
+                const earthBead = document.createElement('div');
+                earthBead.className = 'bead earth';
+                addInteractionEvent(earthBead, () => toggleEarth(i, j, earthBeads));
+                lowerDeck.appendChild(earthBead);
+                earthBeads.push(earthBead);
+            }
+
+            rod.appendChild(upperDeck);
+            rod.appendChild(beam);
+            rod.appendChild(lowerDeck);
+            abacusContainer.appendChild(rod);
+
+            columns.push({
+                heaven: false,
+                earth: 0,
+                heavenElem: heavenBead,
+                earthElems: earthBeads
+            });
+        }
+        updateDisplay();
+    }
+
+    function addInteractionEvent(element, action) {
+        element.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            action();
+        }, { passive: false });
+
+        element.addEventListener('click', (e) => {
+            action();
+        });
+    }
+
+    function toggleHeaven(colIndex, element) {
+        const col = columns[colIndex];
+        col.heaven = !col.heaven;
+
+        if (col.heaven) element.classList.add('active');
+        else element.classList.remove('active');
+
+        updateDisplay();
+    }
+
+    function toggleEarth(colIndex, beadIndex, allBeads) {
+        const col = columns[colIndex];
+        const clickedValue = beadIndex + 1;
+
+        if (clickedValue > col.earth) {
+            col.earth = clickedValue;
+        } else if (clickedValue === col.earth) {
+            col.earth = clickedValue - 1;
+        } else {
+            col.earth = clickedValue - 1;
+        }
+
+        allBeads.forEach((bead, idx) => {
+            if (idx < col.earth) bead.classList.add('active');
+            else bead.classList.remove('active');
+        });
+
+        updateDisplay();
+    }
+
+    function updateDisplay() {
+        let intString = "";
+        let decimalString = "";
+        let isNonZeroFound = false;
+
+        columns.forEach((col, index) => {
+            const val = (col.heaven ? 5 : 0) + col.earth;
+
+            if (index <= UNIT_INDEX) {
+                if (val > 0) isNonZeroFound = true;
+                if (isNonZeroFound || index === UNIT_INDEX) {
+                    if (!isNonZeroFound && index === UNIT_INDEX) {
+                        intString += val;
+                    } else if (isNonZeroFound) {
+                        intString += val;
+                    }
+                }
+            } else {
+                decimalString += val;
+            }
+        });
+
+        if (intString === "") intString = "0";
+        const formattedInt = Number(intString).toLocaleString();
+        displayElement.innerText = `${formattedInt}.${decimalString}`;
+    }
+
+    function resetAbacus() {
+        columns.forEach((col) => {
+            col.heaven = false;
+            col.earth = 0;
+            col.heavenElem.classList.remove('active');
+            col.earthElems.forEach(b => b.classList.remove('active'));
+        });
+        updateDisplay();
+    }
+
+    initAbacus();
+
+</script>
+</body>
+</html>
